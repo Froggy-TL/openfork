@@ -1,0 +1,110 @@
+.DS_Store
+node_modules
+.worktrees
+.sst
+.env
+.env.local
+.idea
+.vscode
+.codex
+*~
+playground
+tmp
+dist
+ts-dist
+.turbo
+**/.serena
+.serena/
+**/.omo
+.omo/
+/result
+refs
+Session.vim
+/opencode.json
+/openfork.json
+a.out
+target
+.scripts
+.direnv/
+
+# Local dev files
+opencode-dev
+# Mobile PWA <-> desktop sidecar dev binding. Machine-local and per-launch:
+# committing it resurrects a dead port on every checkout, which is how the PWA
+# used to end up bound to an unrelated opencode instance.
+packages/mobile/.opencode-dev-handshake.json
+packages/mobile/.opencode-dev-handshake.json.*.tmp
+packages/mobile/.opencode-dev-url
+# A real (if loopback-scoped) device credential, minted once and reused across
+# restarts. Machine-local; committing it would hand every checkout a standing
+# token for someone else's sidecar.
+packages/mobile/.opencode-dev-agent-token.json
+packages/mobile/.opencode-dev-agent-token.json.*.tmp
+UPCOMING_CHANGELOG.md
+logs/
+*.bun-build
+tsconfig.tsbuildinfo
+
+# Agent swarm databases (local-only, never commit)
+.openfork/swarms/*.chunkdb*
+.opencode/swarms/*.chunkdb*
+# Unified file indexes now live in Global.data/file-index/ (SQLite + JSON).
+# Repo-local file-index artifacts are derived caches, not source. `.opencode`
+# entries are retained only to ignore leftovers from pre-OpenFork layouts.
+.openfork/file-index*
+.openfork/*.br
+.opencode/file-index*
+.opencode/*.br
+
+# Upstream v1.19.5 local build outputs
+/artifacts/
+
+# Local run artifacts (probe/e2e/profiling output)
+*.log
+*.cpuprofile
+packages/app/cdp-screenshot.png
+startup-investigation/raw/harness/cpu/
+startup-investigation/raw/models-dev-api.json
+startup-investigation/raw/trials.jsonl
+startup-investigation/raw/backend-link-desktop-logs-mined.txt
+startup-investigation/raw/*cpuprofile-summary.txt
+
+workbuddy-usage-forensics.tar.br
+*.tar.br
+.opencode.json
+
+# Legacy repo-local OpenCode namespace. Canonical fork-owned source lives in
+# `.openfork/`; any remaining `.opencode/` content is migration residue only.
+.opencode/
+
+# Local analysis, replay, benchmark, and hot-reload artifacts
+.openfork/cache/
+.openfork/hot-reload-status.json
+.opencode/cache/
+.opencode/hot-reload-status.json
+.tmp-chunkdb-bench/
+.tmp-opencode-db-prune/
+.tmp-special-agent.patch
+.tmp-full-status.txt
+packages/opencode/.tmp-spad-*
+# Root-level OneOff SPAD reasoning-analysis scratch scripts (write to the
+# operator's Downloads dir; local forensics only, never source).
+.tmp-spad-*
+packages/opencode/.openfork-runtime-locks/
+packages/opencode/.opencode-runtime-locks/
+packages/browser-visual/.interop-*/
+
+# Local-only OpenFork build, test and diagnostic output.
+/.artifacts/
+/.openfork-e2e/
+/.tmp/
+/.tmp-*
+**/.tmp-*/
+**/.tmp-*
+**/.opencode-runtime-locks/
+**/.openfork-runtime-locks/
+packages/desktop/test/.electron-ipc-gate-*/
+
+# A stray Windows NUL device alias can appear as an untracked Core file.
+# Exclude it before Turbo enumerates and hashes workspace inputs (Win32 error 1).
+/packages/core/NUL

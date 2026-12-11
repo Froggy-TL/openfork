@@ -1,0 +1,49 @@
+name: build-server-android
+
+# Compila SOLO el server/CLI de OpenFork para Linux musl arm64 (el mismo tipo de
+# binario que se ejecuta en Termux con ld-musl) y lo sube como artefacto.
+# No publica releases ni toca repos ajenos. Ejecutar a mano desde la pestaña Actions.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: OpenFork server (linux arm64 musl)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: "true"
+      HUSKY: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Bun
+        uses: ./.github/actions/setup-bun
+
+      - name: Build linux-arm64-musl
+        env:
+          OPENFORK_ONLY_TARGET: linux-arm64-musl
+          OPENCODE_CHANNEL: dev
+          OPENCODE_VERSION: 0.0.0-dev.${{ github.run_number }}
+        run: bun ./packages/opencode/script/build.ts
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          DIR=packages/opencode/dist/openfork-linux-arm64-musl/bin
+          ls -la "$DIR"
+          tar -czf openfork-linux-arm64-musl.tar.gz -C "$DIR" .
+          ls -la openfork-linux-arm64-musl.tar.gz
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openfork-linux-arm64-musl
+          path: openfork-linux-arm64-musl.tar.gz
+          if-no-files-found: error
+          retention-days: 14

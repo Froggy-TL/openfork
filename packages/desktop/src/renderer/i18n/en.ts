@@ -1,0 +1,52 @@
+export const dict = {
+  "desktop.menu.checkForUpdates": "Check for Updates...",
+  "desktop.menu.installCli": "Install CLI...",
+  "desktop.menu.reloadWebview": "Reload Webview",
+  "desktop.menu.restart": "Restart",
+
+  "desktop.dialog.chooseFolder": "Choose a folder",
+  "desktop.dialog.chooseFile": "Choose a file",
+  "desktop.dialog.saveFile": "Save file",
+
+  "desktop.updater.checkFailed.title": "Update Check Failed",
+  "desktop.updater.checkFailed.message": "Failed to check for updates",
+  "desktop.updater.none.title": "No Update Available",
+  "desktop.updater.none.message": "You are already using the latest version of OpenFork",
+  "desktop.updater.downloadFailed.title": "Update Failed",
+  "desktop.updater.downloadFailed.message": "Failed to download update",
+  "desktop.updater.downloaded.title": "Update Downloaded",
+  "desktop.updater.downloaded.prompt":
+    "Version {{version}} of OpenFork has been downloaded, would you like to install it and relaunch?",
+  "desktop.updater.installFailed.title": "Update Failed",
+  "desktop.updater.installFailed.message": "Failed to install update",
+
+  "desktop.cli.installed.title": "CLI Installed",
+  "desktop.cli.installed.message": "CLI installed to {{path}}\n\nRestart your terminal to use the 'opencode' command.",
+  "desktop.cli.failed.title": "Installation Failed",
+  "desktop.cli.failed.message": "Failed to install CLI: {{error}}",
+
+  "desktop.error.dev.rootNotFound":
+    "Root element not found. Did you forget to add it to your index.html? Or maybe the id attribute got misspelled?",
+
+  "desktop.browser.panel.open": "Open browser panel",
+  "desktop.browser.viewportMode": "Viewport mode",
+  "desktop.browser.mode.fill": "Fill",
+  "desktop.browser.mode.freeform": "Freeform",
+  "desktop.browser.mode.preset": "Preset",
+  "desktop.browser.rotate": "Rotate",
+  "desktop.browser.aspectLock": "Lock aspect ratio",
+  "desktop.browser.badges": "Element badges",
+  "desktop.browser.badges.toggle": "Toggle element badges",
+  "desktop.browser.device.laptop": "Laptop",
+  "desktop.browser.device.smallLaptop": "Small laptop",
+  "desktop.browser.device.desktopHd": "Desktop HD",
+  "desktop.browser.device.ipadAir": "iPad Air",
+  "desktop.browser.device.iphone15": "iPhone 15",
+  "desktop.browser.device.iphoneSe": "iPhone SE",
+  "desktop.browser.device.pixel8": "Pixel 8",
+  "desktop.browser.resize.west": "Resize from left edge",
+  "desktop.browser.resize.east": "Resize from right edge",
+  "desktop.browser.resize.south": "Resize from bottom edge",
+  "desktop.browser.resize.southwest": "Resize from bottom-left corner",
+  "desktop.browser.resize.southeast": "Resize from bottom-right corner",
+}

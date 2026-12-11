@@ -1,0 +1,379 @@
+import { onMount } from "solid-js"
+import { makeEventListener } from "@solid-primitives/event-listener"
+import type { PromptInputV2Attachment, PromptInputV2Prompt } from "./types"
+import { parseFileDragText } from "@opencode-ai/core/util/file-drag-transfer"
+
+const accepted = [
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "application/pdf",
+  "text/*",
+  "application/json",
+  "application/ld+json",
+  "application/toml",
+  "application/x-toml",
+  "application/x-yaml",
+  "application/xml",
+  "application/yaml",
+  ".c",
+  ".cc",
+  ".cjs",
+  ".conf",
+  ".cpp",
+  ".css",
+  ".csv",
+  ".cts",
+  ".env",
+  ".go",
+  ".gql",
+  ".graphql",
+  ".h",
+  ".hh",
+  ".hpp",
+  ".htm",
+  ".html",
+  ".ini",
+  ".java",
+  ".js",
+  ".json",
+  ".jsx",
+  ".log",
+  ".md",
+  ".mdx",
+  ".mjs",
+  ".mts",
+  ".py",
+  ".rb",
+  ".rs",
+  ".sass",
+  ".scss",
+  ".sh",
+  ".sql",
+  ".toml",
+  ".ts",
+  ".tsx",
+  ".txt",
+  ".xml",
+  ".yaml",
+  ".yml",
+  ".zsh",
+]
+
+type PromptTarget = {
+  current: () => PromptInputV2Prompt
+  cursor: () => number | undefined
+  set: (prompt: PromptInputV2Prompt, cursor?: number) => void
+}
+
+export type PromptInputV2AttachmentConfig = {
+  picker?: (
+    options: { defaultPath?: string; multiple?: boolean; accept?: string[] },
+    onFile: (file: File) => Promise<unknown>,
+  ) => Promise<void>
+  directory: () => string
+  isDialogActive: () => boolean
+  warn: () => void
+  duplicate: () => void
+  onError: (error: unknown) => void
+  readClipboardImage?: () => Promise<File | null>
+  getPathForFile?: (file: File) => string
+  store?: (file: File) => Promise<{ id: string; url: string }>
+}
+
+export function createPromptInputV2Attachments(
+  input: PromptInputV2AttachmentConfig & {
+    capture: () => PromptTarget
+    editor: () => HTMLElement | undefined
+    focusEditor: () => void
+    addPart: (part: PromptInputV2Prompt[number]) => boolean
+    setDraggingType: (type: "image" | "@mention" | null) => void
+  },
+) {
+  const capture = () => {
+    const prompt = input.capture()
+    const editor = input.editor()
+    if (!editor) return
+    const selection = window.getSelection()
+    const inEditor = !!selection?.rangeCount && !!selection.anchorNode && editor.contains(selection.anchorNode)
+    return { prompt, cursor: inEditor ? cursorPosition(editor) : (prompt.cursor() ?? cursorPosition(editor)) }
+  }
+  const add = async (file: File, toast = true, target = capture(), clipboard = false) => {
+    if (!target) return false
+    const archiveKind = detectArchiveKind(file.name)
+    if (archiveKind) {
+      const sourcePath = input.getPathForFile?.(file) || undefined
+      if (!sourcePath) {
+        if (toast) input.warn()
+        return false
+      }
+      input.addPart({
+        type: "text",
+        content: archiveInstructions(sourcePath, archiveKind, file.size),
+        start: 0,
+        end: 0,
+      })
+      input.focusEditor()
+      return true
+    }
+    const mime = await attachmentMime(file)
+    if (!mime) {
+      if (toast) input.warn()
+      return false
+    }
+    const blob = input.store ? await input.store(file) : await blobReference(file)
+    const sourcePath = input.getPathForFile?.(file) || undefined
+    // Native clipboard images arrive with a fresh timestamped filename on every paste, so identical
+    // clipboard content is matched on bytes alone.
+    const duplicate = target.prompt
+      .current()
+      .some(
+        (part) =>
+          part.type === "image" &&
+          part.blob.id === blob.id &&
+          (sourcePath
+            ? part.sourcePath === sourcePath
+            : !part.sourcePath && (clipboard || part.filename === file.name)),
+      )
+    if (duplicate) {
+      input.duplicate()
+      input.focusEditor()
+      return true
+    }
+    const attachment: PromptInputV2Attachment = {
+      type: "image",
+      id: globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2),
+      filename: file.name,
+      sourcePath,
+      mime,
+      blob,
+    }
+    target.prompt.set([...target.prompt.current(), attachment], target.cursor)
+    input.focusEditor()
+    return true
+  }
+  const addAttachments = async (files: File[], toast = true, target = capture()) => {
+    const found = await files.reduce(async (result, file) => {
+      const previous = await result
+      return (await add(file, false, target)) || previous
+    }, Promise.resolve(false))
+    if (!found && files.length > 0 && toast) input.warn()
+    return found
+  }
+  const handlePaste = async (event: ClipboardEvent) => {
+    const clipboardData = event.clipboardData
+    if (!clipboardData) return
+    const target = capture()
+    if (!target) return
+    event.preventDefault()
+    event.stopPropagation()
+    const files = Array.from(clipboardData.items).flatMap((item) => {
+      if (item.kind !== "file") return []
+      const file = item.getAsFile()
+      return file ? [file] : []
+    })
+    if (files.length > 0) {
+      await addAttachments(files, true, target)
+      return
+    }
+    const plainText = clipboardData.getData("text/plain") ?? ""
+    if (input.readClipboardImage && !plainText) {
+      const file = await input.readClipboardImage()
+      if (file && (await add(file, true, target, true))) return
+    }
+    if (!plainText) return
+    const text = plainText.includes("\r") ? plainText.replace(/\r\n?/g, "\n") : plainText
+    const put = () => {
+      const added = input.addPart({ type: "text", content: text, start: 0, end: 0 })
+      if (added) {
+        input.focusEditor()
+        return true
+      }
+      input.focusEditor()
+      return input.addPart({ type: "text", content: text, start: 0, end: 0 })
+    }
+    if (text.includes("\n") || largePaste(text)) {
+      put()
+      return
+    }
+    if (typeof document.execCommand === "function" && document.execCommand("insertText", false, text)) return
+    put()
+  }
+  const handleDrop = async (event: DragEvent) => {
+    if (input.isDialogActive()) return
+    event.preventDefault()
+    input.setDraggingType(null)
+    const target = capture()
+    if (target?.cursor !== undefined) target.prompt.set(target.prompt.current(), target.cursor)
+    const plainText = event.dataTransfer?.getData("text/plain")
+    const filePaths = parseFileDragText(plainText)
+    if (filePaths.length > 0) {
+      for (let index = 0; index < filePaths.length; index++) {
+        const path = filePaths[index]!
+        input.addPart({ type: "file", path, content: `@${path}`, start: 0, end: 0 })
+        if ((index + 1) % 32 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      }
+      input.focusEditor()
+      return
+    }
+    const files = event.dataTransfer?.files
+    if (files && files.length > 0) {
+      await addAttachments(Array.from(files), true, target ?? capture())
+      input.focusEditor()
+      return
+    }
+    if (!plainText) return
+    const text = plainText.includes("\r") ? plainText.replace(/\r\n?/g, "\n") : plainText
+    if (largePaste(text)) {
+      const file = new File([text], pasteFilename(), { type: "text/markdown" })
+      await add(file, true, target ?? capture())
+      input.focusEditor()
+      return
+    }
+    input.addPart({ type: "text", content: text, start: 0, end: 0 })
+    input.focusEditor()
+  }
+
+  onMount(() => {
+    makeEventListener(document, "dragover", (event) => {
+      if (input.isDialogActive()) return
+      event.preventDefault()
+      if (event.dataTransfer?.types.includes("Files")) input.setDraggingType("image")
+      else if (event.dataTransfer?.types.includes("text/plain")) input.setDraggingType("@mention")
+    })
+    makeEventListener(document, "dragleave", (event) => {
+      if (!input.isDialogActive() && !event.relatedTarget) input.setDraggingType(null)
+    })
+    makeEventListener(document, "drop", handleDrop)
+  })
+
+  return {
+    addAttachments,
+    handlePaste,
+    handleDrop,
+    pick(fallback: () => void) {
+      if (!input.picker) {
+        fallback()
+        return
+      }
+      void input
+        .picker({ defaultPath: input.directory(), multiple: true, accept: accepted }, (file) => add(file))
+        .catch(input.onError)
+    },
+  }
+}
+
+const imageMimes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"])
+
+async function blobReference(file: File) {
+  const id = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+  return { id, url: URL.createObjectURL(file) }
+}
+const imageExtensions = new Map([
+  ["gif", "image/gif"],
+  ["jpeg", "image/jpeg"],
+  ["jpg", "image/jpeg"],
+  ["png", "image/png"],
+  ["webp", "image/webp"],
+])
+const textMimes = new Set([
+  "application/json",
+  "application/ld+json",
+  "application/toml",
+  "application/x-toml",
+  "application/x-yaml",
+  "application/xml",
+  "application/yaml",
+])
+
+async function attachmentMime(file: File) {
+  const type = file.type.split(";", 1)[0]?.trim().toLowerCase() ?? ""
+  if (imageMimes.has(type) || type === "application/pdf") return type
+  const index = file.name.lastIndexOf(".")
+  const suffix = index === -1 ? "" : file.name.slice(index + 1).toLowerCase()
+  const fallback = imageExtensions.get(suffix) ?? (suffix === "pdf" ? "application/pdf" : undefined)
+  if ((!type || type === "application/octet-stream") && fallback) return fallback
+  if (type.startsWith("text/") || textMimes.has(type) || type.endsWith("+json") || type.endsWith("+xml")) {
+    return "text/plain"
+  }
+  const bytes = new Uint8Array(await file.slice(0, 4096).arrayBuffer())
+  if (bytes.some((byte) => byte === 0)) return
+  const control = bytes.filter((byte) => byte < 9 || (byte > 13 && byte < 32)).length
+  if (bytes.length > 0 && control / bytes.length > 0.3) return
+  return "text/plain"
+}
+
+function cursorPosition(editor: HTMLElement) {
+  const selection = window.getSelection()
+  if (!selection || selection.rangeCount === 0) return 0
+  const range = selection.getRangeAt(0)
+  if (!editor.contains(range.startContainer)) return 0
+  const before = range.cloneRange()
+  before.selectNodeContents(editor)
+  before.setEnd(range.startContainer, range.startOffset)
+  return before.toString().replace(/\u200B/g, "").length
+}
+
+export function largePaste(text: string) {
+  if (text.length >= 8000) return true
+  return text.split("\n").length - 1 >= 120
+}
+
+export function pasteFilename() {
+  return `pasted-${new Date().toISOString().replace(/[:.]/g, "-")}.md`
+}
+
+// Compound suffixes (tar containers) must be matched before their bare single-file
+// counterpart, or "data.tar.gz" would be misdetected as a plain "gz" stream.
+const ARCHIVE_TAR_SUFFIXES = [
+  ".tar.gz",
+  ".tgz",
+  ".tar.bz2",
+  ".tbz2",
+  ".tar.xz",
+  ".txz",
+  ".tar.zst",
+  ".tzst",
+  ".tar.lz4",
+  ".tar.lzma",
+  ".tar",
+]
+const ARCHIVE_SINGLE_SUFFIXES = [".gz", ".bz2", ".xz", ".zst", ".br", ".lz4", ".lzma"]
+
+export function detectArchiveKind(filename: string): string | undefined {
+  const lower = filename.toLowerCase()
+  for (const suffix of ARCHIVE_TAR_SUFFIXES) {
+    if (lower.endsWith(suffix)) return suffix.slice(1)
+  }
+  if (lower.endsWith(".zip")) return "zip"
+  if (lower.endsWith(".7z")) return "7z"
+  if (lower.endsWith(".rar")) return "rar"
+  for (const suffix of ARCHIVE_SINGLE_SUFFIXES) {
+    if (lower.endsWith(suffix)) return suffix.slice(1)
+  }
+  return undefined
+}
+
+function humanFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  const units = ["KB", "MB", "GB", "TB"]
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit++
+  }
+  const rounded = value >= 100 ? Math.round(value) : value >= 10 ? Math.round(value * 10) / 10 : Math.round(value * 100) / 100
+  return `${rounded} ${units[unit]}`
+}
+
+export function archiveInstructions(path: string, kind: string, size: number): string {
+  return [
+    `[Archive attached: ${path} (${kind}, ${humanFileSize(size)})]`,
+    `Use the archive tool on this path — do not read the raw archive bytes or load the whole file into context.`,
+    `List its contents first, then read or extract only the entries you actually need.`,
+  ].join("\n")
+}

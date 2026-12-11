@@ -1,0 +1,25 @@
+{
+  "name": "@opencode-ai/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "bun run typecheck && bun ./scripts/build-production.ts && bun run check:pwa-budget",
+    "preview": "vite preview",
+    "test": "bun test src/network-identity.test.ts dev",
+    "typecheck": "bun run --cwd ../app typecheck && tsc --noEmit",
+    "check:pwa-budget": "bun ./scripts/check-bootstrap-budget.ts"
+  },
+  "dependencies": {
+    "@opencode-ai/app": "workspace:*",
+    "qr-scanner": "1.4.2",
+    "solid-js": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-solid": "catalog:"
+  }
+}

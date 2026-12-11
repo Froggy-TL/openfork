@@ -1,0 +1,254 @@
+[data-titlebar-tab] [data-slot="tab-close"] {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  display: flex;
+  height: 20px;
+  width: 20px;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Session-state action (stop / resume) sits inline-start of close in the same
+   absolute action group. Logical inset keeps the group mirrored for RTL. */
+[data-titlebar-tab] [data-slot="tab-state"] {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 26px;
+  display: flex;
+  height: 20px;
+  width: 20px;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-titlebar-tab] {
+  --tab-base: var(--v2-background-bg-deep);
+  --tab-overlay: transparent;
+  /* Title fade mask must reserve room for the action group: close (20px) plus
+     the state button (20px + 2px gap) when a working/paused state is shown. */
+  --tab-action-group-width: 20px;
+  background: linear-gradient(var(--tab-overlay), var(--tab-overlay)), var(--tab-base);
+}
+
+[data-titlebar-tab][data-session-state="working"]:not([data-editing="true"]),
+[data-titlebar-tab][data-session-state="paused"]:not([data-editing="true"]) {
+  --tab-action-group-width: 42px;
+}
+
+/* Paused tab gets a static neutral tint; the pause glyph in the avatar slot is
+   the persistent marker (no spinner, no flicker — never derived from !working). */
+[data-titlebar-tab][data-session-state="paused"] {
+  --tab-overlay: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-titlebar-tab]:is(:hover, :has(> [data-slot="tab-link"]:focus-visible)):not([data-state="pressed"]):not(
+    [data-dragging="true"]
+  ):not([data-editing="true"]) {
+  --tab-base: var(--v2-background-bg-layer-02);
+  --tab-overlay: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-titlebar-tab]:is([data-state="pressed"], [data-dragging="true"], [data-editing="true"]) {
+  --tab-base: var(--v2-background-bg-layer-02);
+  --tab-overlay: var(--v2-overlay-simple-overlay-pressed);
+}
+
+/* Keep the right-clicked tab visually highlighted while its "Change model"
+   popover is open (SessionContextMenu sets data-model-picker-open on the
+   trigger wrapper) — the context menu itself has already closed by then, so
+   without this the user loses track of which tab they're editing. */
+[data-model-picker-open] [data-titlebar-tab] {
+  --tab-base: var(--v2-background-bg-layer-02);
+  --tab-overlay: var(--v2-overlay-simple-overlay-pressed);
+  background: linear-gradient(var(--tab-overlay), var(--tab-overlay)), var(--tab-base);
+}
+
+[data-titlebar-tab]:is(:hover, [data-state="pressed"]) [data-slot="tab-close"],
+[data-titlebar-tab]:is(:hover, [data-state="pressed"]) [data-slot="tab-state"] {
+  background: linear-gradient(var(--tab-overlay), var(--tab-overlay)), var(--tab-base);
+}
+
+[data-titlebar-tab][data-editing="true"] [data-slot="tab-close"],
+[data-titlebar-tab][data-editing="true"] [data-slot="tab-state"] {
+  display: none;
+}
+
+/* The stop button carries a danger tint on hover/focus, the resume button stays
+   neutral — matching the composer's Stop affordance (prompt.action.stop). */
+[data-titlebar-tab] [data-slot="tab-state"] [data-tab-action="stop"]:is(:hover, :focus-visible, [data-state="hover"]) {
+  color: var(--v2-state-fg-danger);
+}
+
+/* Opacity alone does NOT remove a control from hit testing. Invisible
+   close/state buttons must never steal the first click on an inactive tab. */
+@media (hover: hover) {
+  [data-titlebar-tab]:not(:hover):not([data-active="true"]):not(:focus-within)
+    :is([data-slot="tab-close"], [data-slot="tab-state"]) {
+    pointer-events: none;
+  }
+}
+
+/* Hover-reveal also reveals on keyboard focus so the action button is reachable
+   and visible when tabbing through the tab (link -> state -> close). */
+[data-titlebar-tab] [data-slot="tab-state"] button:focus-visible {
+  opacity: 1;
+}
+
+[data-titlebar-tab-list] {
+  /* Tighter gap: reclaims ~4px per tab boundary, giving more real estate
+     to tab content when many tabs are open. Separator dots still visible. */
+  gap: 2px;
+}
+
+[data-titlebar-tab-slot] {
+  /* Only actual tab hitboxes opt out of native window dragging. The unused
+     remainder of the strip stays draggable, even with a small tab count. */
+  app-region: no-drag;
+  --tab-separator: var(--v2-background-bg-layer-03);
+  position: relative;
+  /* Hard floor: icon (16px) + horizontal padding (2×6px) = 28px.
+     Tabs never fully collapse — always at least an icon remains tappable. */
+  min-width: 28px;
+}
+
+/* One strip-owned intersection observer marks horizontally clipped tabs.
+   Working-session dots retain their exact animation while on screen, but the
+   25 opacity animations per offscreen spinner stop consuming frame work. */
+[data-titlebar-tab-slot][data-tab-offscreen] [data-component="session-progress-indicator-v2"] [data-dot] {
+  animation-play-state: paused;
+}
+
+[data-color-scheme="dark"] [data-titlebar-tab-slot] {
+  --tab-separator: var(--v2-background-bg-layer-02);
+}
+
+/* Active tab claims 2× flex share vs inactive tabs (each flex-grow: 1).
+   With 10 tabs this keeps the active tab ~2× wider than any single inactive
+   tab, preserving title legibility while the rest compress to icon+partial-text. */
+[data-titlebar-tab-slot][data-active="true"] {
+  flex-grow: 2;
+}
+
+[data-titlebar-tab-slot]:not(:first-child):not([data-active="true"])::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  /* Inset adjusted for tighter 2px gap (was -3.75px for 6px gap) */
+  inset-inline-start: -1.75px;
+  width: 1.5px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--tab-separator);
+}
+
+[data-titlebar-tab-slot][data-active="true"] + [data-titlebar-tab-slot]::before {
+  display: none;
+}
+
+[data-titlebar-tab-slot]:not([data-active="true"]):has([data-titlebar-tab]:hover)::before,
+[data-titlebar-tab-slot]:not([data-active="true"]):has([data-titlebar-tab]:hover) + [data-titlebar-tab-slot]::before {
+  display: none;
+}
+
+/* The fade zone is visually inert when a title is short. Applying it without
+   JS overflow detection removes one ResizeObserver + layout read per tab. */
+[data-titlebar-tab]:not([data-editing="true"]) [data-slot="tab-link"] {
+  --tab-title-fade-offset: 4px;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    black 0,
+    black calc(100% - var(--tab-title-fade-offset) - 16px),
+    transparent calc(100% - var(--tab-title-fade-offset)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    black 0,
+    black calc(100% - var(--tab-title-fade-offset) - 16px),
+    transparent calc(100% - var(--tab-title-fade-offset)),
+    transparent 100%
+  );
+}
+
+[data-titlebar-tab]:not([data-editing="true"]):dir(rtl) [data-slot="tab-link"] {
+  -webkit-mask-image: linear-gradient(
+    to left,
+    black 0,
+    black calc(100% - var(--tab-title-fade-offset) - 16px),
+    transparent calc(100% - var(--tab-title-fade-offset)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to left,
+    black 0,
+    black calc(100% - var(--tab-title-fade-offset) - 16px),
+    transparent calc(100% - var(--tab-title-fade-offset)),
+    transparent 100%
+  );
+}
+
+[data-titlebar-tab]:is(:hover, [data-active="true"]):not([data-editing="true"])
+  [data-slot="tab-link"] {
+  --tab-title-fade-offset: calc(4px + var(--tab-action-group-width));
+}
+
+[data-titlebar-tab]:not(:hover):not([data-active="true"]):not([data-editing="true"])
+  [data-slot="tab-link"] {
+  padding-inline-end: 0;
+}
+
+[data-titlebar-tab] [data-slot="tab-title"] {
+  min-width: 0;
+}
+
+[data-titlebar-tab][data-editing="true"] [data-slot="tab-title"] {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+[data-titlebar-tab][data-editing="true"] [data-slot="tab-title"]::-webkit-scrollbar {
+  display: none;
+}
+
+/* Icon-only mode: title collapses at 52px (was 64px).
+   Triggering slightly earlier gives inactive tabs more room before they need
+   to scroll — they show icon only at ~52px wide, which is still a clean tap target. */
+@container (max-width: 52px) {
+  /* At the 28px tab floor an absolute 20px close button covers the icon.
+     An inactive compact tab must select on the first click, not close. */
+  [data-titlebar-tab]:not([data-active="true"]):not(:focus-within)
+    :is([data-slot="tab-close"], [data-slot="tab-state"]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  [data-titlebar-tab-link] {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  [data-titlebar-tab-title] {
+    display: none;
+  }
+
+  [data-slot="tab-close"] {
+    inset-inline-end: auto;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* When the title collapses the state button hugs the centered close button
+     (close left edge = 50% - 10px; state sits 20px + 2px gap further inline-start). */
+  [data-slot="tab-state"] {
+    inset-inline-end: auto;
+    inset-inline-start: calc(50% - 32px);
+    transform: none;
+  }
+}

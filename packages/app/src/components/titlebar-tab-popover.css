@@ -1,0 +1,73 @@
+[data-component="session-tab-popover-trigger"] {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+/*
+ * Kobalte positioning/animation frame around the canonical SessionPreviewCard.
+ * Presentation (header/sections/rows/footer) lives in session-preview-card.css.
+ */
+[data-component="session-tab-popover"] {
+  z-index: 50;
+  pointer-events: none;
+
+  transform-origin: var(--kb-hovercard-content-transform-origin);
+  /* Entrance: instant (trying no animation — may revert to 110ms ease-out). */
+  animation: none;
+
+  &:focus-visible,
+  &:focus-within {
+    outline: none;
+  }
+
+  /* Exit: instant (trying no animation — may revert to 70ms ease-in). */
+  &[data-closed] {
+    animation: none;
+  }
+
+  /* Warm streak (rapid tab hopping): appear/disappear instantly so the enter
+     and exit animations don't repeat on every tab. */
+  &[data-instant],
+  &[data-instant][data-closed] {
+    animation: none;
+  }
+
+  &[data-interactive] {
+    pointer-events: auto;
+  }
+
+  [data-component="session-preview-card"] {
+    background: var(--v2-background-bg-layer-01);
+    border: 1px solid var(--v2-border-border-muted);
+    border-radius: 8px;
+    box-shadow: var(--v2-elevation-floating);
+  }
+}
+
+@keyframes sessionTabPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-2px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sessionTabPopoverOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="session-tab-popover"],
+  [data-component="session-tab-popover"][data-closed] {
+    animation: none;
+  }
+}

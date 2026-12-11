@@ -1,0 +1,69 @@
+import type { ComponentProps } from "solid-js"
+import { For } from "solid-js"
+
+const outerIndices = new Set([1, 2, 4, 7, 8, 11, 13, 14])
+const cornerIndices = new Set([0, 3, 12, 15])
+const squares = Array.from({ length: 16 }, (_, i) => ({
+  id: i,
+  x: (i % 4) * 4,
+  y: Math.floor(i / 4) * 4,
+  delay: Math.random() * 1.5,
+  duration: 1 + Math.random() * 1,
+  outer: outerIndices.has(i),
+  corner: cornerIndices.has(i),
+}))
+
+export function Spinner(props: {
+  class?: string
+  classList?: ComponentProps<"div">["classList"]
+  style?: ComponentProps<"div">["style"]
+}) {
+  return (
+    <svg
+      {...props}
+      viewBox="0 0 15 15"
+      data-component="spinner"
+      classList={{
+        ...props.classList,
+        [props.class ?? ""]: !!props.class,
+      }}
+      fill="currentColor"
+    >
+      <For each={squares}>
+        {(square) => (
+          <rect
+            x={square.x}
+            y={square.y}
+            width="3"
+            height="3"
+            rx="1"
+            style={{
+              opacity: square.corner ? 0 : undefined,
+              animation: square.corner
+                ? undefined
+                : `${square.outer ? "pulse-opacity-dim" : "pulse-opacity"} ${square.duration}s ease-in-out infinite`,
+              "animation-fill-mode": square.corner ? undefined : "both",
+              "animation-delay": square.corner ? undefined : `${square.delay}s`,
+            }}
+          />
+        )}
+      </For>
+    </svg>
+  )
+}
+
+export function denseWorkingIndicatorClass(animated: boolean, className = "") {
+  return `inline-block size-1.5 shrink-0 rounded-full bg-current ${animated ? "animate-pulse" : ""} ${className}`
+}
+
+/** Lightweight indicator for repeated navigation rows; unlike Spinner it has one HTML animation. */
+export function DenseWorkingIndicator(props: { class?: string; animated?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-component="dense-working-indicator"
+      data-animated={props.animated ? "true" : "false"}
+      class={denseWorkingIndicatorClass(!!props.animated, props.class)}
+    />
+  )
+}
